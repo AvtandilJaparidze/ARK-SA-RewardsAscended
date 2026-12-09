@@ -8,30 +8,41 @@ permissions:
   contents: read
 jobs:
   dispatch:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
+    if: github.event_name == 'push' && !github.event.deleted && startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          fetch-depth: 0
-          persist-credentials: false
       - name: Dispatch annotated tag to the private central repository
         env:
           GH_TOKEN: ${{ secrets.central_dispatch_token }}
+          SOURCE_READ_TOKEN: ${{ github.token }}
           EVENT_AFTER: ${{ github.event.after }}
         run: |
           set -euo pipefail
           tag="$GITHUB_REF_NAME"
           if [[ ! "$tag" =~ ^(asa-legacy|asa|ase)-v[0-9]+([.][0-9]+)?$ ]]; then
+            echo "::error::Use asa-v<version>, asa-legacy-v<version>, or ase-v<version>."
             exit 1
           fi
           variant="${BASH_REMATCH[1]}"
-          ref="refs/tags/$tag"
-          [[ "$(git cat-file -t "$ref")" == tag ]]
-          object="$(git rev-parse "$ref")"
-          peeled="$(git rev-parse "$ref^{commit}")"
-          [[ "$EVENT_AFTER" == "$object" || "$EVENT_AFTER" == "$peeled" ]]
+
+          # A checkout can resolve a tag to its peeled commit. Read the actual Git ref instead.
+          ref_json="$(GH_TOKEN="$SOURCE_READ_TOKEN" gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag")"
+          if [[ "$(jq -er '.object.type' <<< "$ref_json")" != tag ]]; then
+            echo "::error::$tag is lightweight. Create an annotated tag and push it."
+            exit 1
+          fi
+          object="$(jq -er '.object.sha' <<< "$ref_json")"
+          tag_json="$(GH_TOKEN="$SOURCE_READ_TOKEN" gh api "repos/$GITHUB_REPOSITORY/git/tags/$object")"
+          if [[ "$(jq -er '.object.type' <<< "$tag_json")" != commit ]]; then
+            echo "::error::$tag must directly reference a commit."
+            exit 1
+          fi
+          peeled="$(jq -er '.object.sha' <<< "$tag_json")"
+          if [[ "$EVENT_AFTER" != "$object" && "$EVENT_AFTER" != "$peeled" ]]; then
+            echo "::error::$tag moved after the push event. Dispatch stopped."
+            exit 1
+          fi
           jq -n --arg repository "$GITHUB_REPOSITORY" --arg variant "$variant" \
             --arg revision "$object" --arg tag "$tag" \
             '{repository:$repository,variant:$variant,revision:$revision,tag:$tag}' |
