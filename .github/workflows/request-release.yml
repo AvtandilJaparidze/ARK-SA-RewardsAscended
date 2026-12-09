@@ -1,0 +1,11 @@
+name: Request ARK plugin release
+on:
+  push:
+    tags: ['asa-v*', 'asa-legacy-v*', 'ase-v*']
+permissions:
+  contents: read
+jobs:
+  dispatch:
+    uses: ./.github/workflows/dispatch-ark-release.yml
+    secrets:
+      central_dispatch_token: ${{ secrets.ARK_CENTRAL_DISPATCH_TOKEN }}

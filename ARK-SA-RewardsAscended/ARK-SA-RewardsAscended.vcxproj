@@ -69,10 +69,15 @@
   <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
   </ImportGroup>
-  <PropertyGroup Label="UserMacros" />
+  <PropertyGroup>
+    <AsaApiRoot Condition="'$(AsaApiRoot)'=='' And Exists('$(MSBuildProjectDirectory)\..\..\AsaApi-Base-Branch\AsaApi\Core\Public')">$(MSBuildProjectDirectory)\..\..\AsaApi-Base-Branch</AsaApiRoot>
+  </PropertyGroup>
+  <PropertyGroup Label="UserMacros">
+    <AsaApiVcpkgInclude Condition="'$(AsaApiVcpkgInclude)'==''">$(AsaApiRoot)\AsaApi\vcpkg_installed\x64-windows-static-md\x64-windows-static-md\include</AsaApiVcpkgInclude>
+  </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
-    <IncludePath>C:\Users\avtoj\Source\Repos\AsaApi-Base-Branch\AsaApi\Core\Public;C:\Users\avtoj\Source\Repos\AsaApi-Base-Branch\AsaApi\Core\Public\API\UE;C:\Users\avtoj\Source\Repos\AsaApi-Base-Branch\AsaApi\Core\Public\API;C:\Users\avtoj\Source\Repos\AsaApi-Base-Branch\AsaApi\Core\Public\API\ARK;C:\Users\avtoj\Source\Repos\AsaApi-Base-Branch\AsaApi\Core\Public\Logger;C:\Users\avtoj\Source\Repos\AsaApi-Base-Branch\AsaApi\vcpkg_installed\x64-windows-static-md\x64-windows-static-md\include;$(IncludePath)</IncludePath>
-    <LibraryPath>C:\Users\avtoj\Source\Repos\AsaApi-Base-Branch\out_lib;$(LibraryPath)</LibraryPath>
+    <IncludePath>$(AsaApiRoot)\AsaApi\Core\Public;$(AsaApiRoot)\AsaApi\Core\Public\API\UE;$(AsaApiRoot)\AsaApi\Core\Public\API;$(AsaApiRoot)\AsaApi\Core\Public\API\ARK;$(AsaApiRoot)\AsaApi\Core\Public\Logger;$(AsaApiVcpkgInclude);$(IncludePath)</IncludePath>
+    <LibraryPath>$(AsaApiRoot)\out_lib;$(LibraryPath)</LibraryPath>
     <TargetName>RewardsAscended</TargetName>
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
@@ -144,15 +149,6 @@
       <EnableUAC>false</EnableUAC>
       <AdditionalDependencies>AsaApi.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
-    <PostBuildEvent>
-      <Command>copy /Y "$(ProjectDir)PluginConfigs\config.json" "$(SolutionDir)$(IntermediateOutputPath)config.json"
-copy /Y "$(ProjectDir)PluginConfigs\PluginInfo.json" "$(SolutionDir)$(IntermediateOutputPath)PluginInfo.json"
-copy /Y "$(ProjectDir)PluginConfigs\config_help.json" "$(SolutionDir)$(IntermediateOutputPath)config_help.json"
-copy /Y "$(SolutionDir)$(IntermediateOutputPath)RewardsAscended.lib" "$(SolutionDir)out_lib\RewardsAscended.lib"</Command>
-    </PostBuildEvent>
-    <PostBuildEvent>
-      <Message>Copy Configs and libs</Message>
-    </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="Commands\Commands.cpp" />
@@ -173,6 +169,14 @@ copy /Y "$(SolutionDir)$(IntermediateOutputPath)RewardsAscended.lib" "$(Solution
     <None Include="PluginConfigs\PluginInfo.json" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <Target Name="CopyReleaseFiles" AfterTargets="Build"
+          Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <ItemGroup>
+      <ReleaseConfig Include="$(ProjectDir)PluginConfigs\config.json;$(ProjectDir)PluginConfigs\PluginInfo.json;$(ProjectDir)PluginConfigs\config_help.json" />
+    </ItemGroup>
+    <Copy SourceFiles="@(ReleaseConfig)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(OutDir)$(TargetName).lib" DestinationFolder="$(SolutionDir)out_lib" SkipUnchangedFiles="true" />
+  </Target>
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
 </Project>
