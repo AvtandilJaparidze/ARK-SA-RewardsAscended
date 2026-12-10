@@ -80,6 +80,11 @@
     <LibraryPath>$(AsaApiRoot)\out_lib;$(LibraryPath)</LibraryPath>
     <TargetName>RewardsAscended</TargetName>
   </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+    </ClCompile>
+  </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
